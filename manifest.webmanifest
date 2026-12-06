@@ -1,0 +1,17 @@
+{
+  "name": "口袋作曲機",
+  "short_name": "作曲機",
+  "description": "手機作曲：鍵盤、鼓機、和弦、循環錄音，可匯出 MIDI 到 Ableton",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b2230",
+  "theme_color": "#1b2230",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
