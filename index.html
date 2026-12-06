@@ -247,6 +247,9 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 .pi small{color:var(--mute);font-size:12px;white-space:nowrap}
 </style>
 <section class="pane" id="t-proj" hidden>
+  <h2>新手起手式</h2>
+  <p class="hint">選一種風格，會換成一首鋪好和弦、貝斯、鼓與歌曲結構的新作品（可按復原回到上一個）。</p>
+  <div class="stg" id="starter"></div>
   <h2>作品</h2>
   <div class="row"><input type="text" id="name" maxlength="60" aria-label="作品名稱" style="flex:1 1 200px"><button class="b" id="save">儲存</button><button class="b" id="newp">新作品</button></div>
   <p class="hint" id="storeMode">正在確認儲存位置…</p>
@@ -280,6 +283,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 </style>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<div id="ob" hidden role="dialog" aria-modal="true" aria-label="歡迎使用口袋作曲機"><div class="obp"><h1>口袋作曲機</h1><p>選一種風格，馬上有和弦、貝斯和鼓可以聽，再加上自己的旋律就是一首歌。</p><div class="stg" id="obl"></div><ol class="obs"><li>按播放鍵聽聽看</li><li>到「彈奏」頁，選「旋律」軌，按錄音鍵彈一段</li><li>到「專案」頁匯出音檔，傳給朋友</li></ol><button class="b" id="obSkip" style="width:100%">不用，我從空白開始</button></div></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -395,6 +399,7 @@ function normalize(o){
   s.target=s.tracks.some(t=>t.id===o.target)?o.target:s.tracks[0].id;
   return s;
 }
+const FIRST=!store.get('ps.seen')&&!store.get('ps.draft')&&!(store.get('ps.projects')||[]).length;
 let S=normalize(store.get('ps.draft'))||fresh(true);
 const tgt=()=>S.tracks.find(t=>t.id===S.target)||S.tracks[0];
 const curScene=()=>S.scenes[clamp(S.cur,0,S.scenes.length-1)];
@@ -1429,6 +1434,63 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   let had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('有新版本，關掉再重開 App 就會更新（先儲存作品）');had=true;});
 }
+
+/* ---------- beginner starter templates ---------- */
+const E8=[0,2,4,6,8,10,12,14],S16=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+const TPL=[
+ {id:'pop',name:'流行',desc:'明亮好唱，主歌＋副歌',bpm:100,key:0,mode:'maj',chord:'piano',ctype:'3',bass:['bass','long'],kit:'basic',mel:'lead',swing:0,duck:0,
+  sc:[{n:'主歌',bars:4,degs:[0,4,5,3],drum:{kick:[0,8],snare:[4,12],chh:E8}},{n:'副歌',bars:4,degs:[3,0,4,5],drum:{kick:[0,6,8,10],snare:[4,12],chh:E8,ohh:[14]}}],song:[0,1,0,1]},
+ {id:'lofi',name:'Lo-fi',desc:'慵懶爵士和弦，適合放空',bpm:78,key:0,mode:'maj',chord:'lofikeys',ctype:'7',bass:['bass','long'],kit:'lofi',mel:'pluck',swing:.3,duck:0,
+  sc:[{n:'A段',bars:4,degs:[1,4,0,5],drum:{kick:[0,10],snare:[4,12],chh:E8}},{n:'B段',bars:4,degs:[3,2,1,4],arp:true,drum:{kick:[0,7,10],snare:[4,12],chh:E8,ohh:[15]}}],song:[0,1,0,1]},
+ {id:'hiphop',name:'嘻哈',desc:'808 低音，重拍沉穩',bpm:140,key:9,mode:'min',chord:'epiano',ctype:'7',bass:['sub808','long'],kit:'k808',mel:'bell',swing:0,duck:0,
+  sc:[{n:'主歌',bars:4,degs:[0,5,2,6],drum:{kick:[0,7,10],clap:[8],chh:E8}},{n:'副歌',bars:4,degs:[5,6,0,0],drum:{kick:[0,3,7,10,14],clap:[8],chh:S16,ohh:[6]}}],song:[0,1,0,1]},
+ {id:'edm',name:'電子舞曲',desc:'四拍大鼓，鋪陳再爆發',bpm:128,key:9,mode:'min',chord:'saw',ctype:'3',bass:['bass','offbeat'],kit:'k909',mel:'bell',swing:0,duck:.6,
+  sc:[{n:'鋪陳',bars:4,degs:[0,5,2,6],bassOff:true,drum:{kick:[0,4,8,12],chh:[2,6,10,14]}},{n:'高潮',bars:4,degs:[0,5,2,6],arp:true,drum:{kick:[0,4,8,12],clap:[4,12],ohh:[2,6,10,14],chh:[1,3,5,7,9,11,13,15]}}],song:[0,1,0,1]},
+ {id:'ballad',name:'抒情',desc:'慢板鋼琴與弦樂，三段式',bpm:68,key:7,mode:'maj',chord:'piano',ctype:'3',pad:'strings',bass:['bass','long'],kit:'basic',mel:'epiano',swing:0,duck:0,
+  sc:[{n:'主歌',bars:4,degs:[0,4,5,3],arp:true,padOff:true,drum:{kick:[0],snare:[12],chh:[0,4,8,12]}},{n:'副歌',bars:4,degs:[3,4,2,5],drum:{kick:[0,8],snare:[4,12],chh:E8,tom:[14]}},{n:'橋段',bars:4,degs:[5,3,0,4],drum:{kick:[0,8],snare:[12],chh:[0,4,8,12]}}],song:[0,1,0,1,2,1]},
+ {id:'synth',name:'Synthwave',desc:'80 年代復古，脈衝貝斯',bpm:100,key:9,mode:'min',chord:'saw',ctype:'3',pad:'pad',bass:['bass','pulse'],kit:'k909',mel:'lead',swing:0,duck:.35,
+  sc:[{n:'主歌',bars:4,degs:[0,5,2,6],drum:{kick:[0,8],snare:[4,12],chh:E8}},{n:'副歌',bars:4,degs:[5,2,6,0],drum:{kick:[0,4,8,12],snare:[4,12],chh:E8,ohh:[2,6,10,14]}}],song:[0,1,0,1]}
+];
+function setDrumPat(c,pat){DR.forEach((d,r)=>{c.steps[r]=Array(16).fill(0);c.prob[r]=Array(16).fill(1);(pat[d[0]]||[]).forEach(i=>{c.steps[r][i]=(d[0]==='chh'||d[0]==='ohh')?(i%4===0?.8:.55):.85;});});}
+function bassNotes(s,degs,sc,mode){
+  const L=sc.bars*4,span=L/degs.length,out=[];
+  degs.forEach((dg,i)=>{const r=36+(s.key+SCALE[s.mode][dg])%12,st=i*span;
+    if(mode==='pulse'){for(let k=0;k<span-1e-6;k+=.5)out.push({n:r,t:st+k,d:.42,v:k%1?.62:.8});}
+    else if(mode==='offbeat'){for(let k=.5;k<span-1e-6;k+=1)out.push({n:r,t:st+k,d:.45,v:.78});}
+    else{for(let k=0;k<span-1e-6;k+=2)out.push({n:r,t:st+k,d:Math.min(2,span-k)-.05,v:.75});}
+  });return out;
+}
+function buildTpl(t){
+  const s=fresh(false);s.name=t.name+' 起手式';s.bpm=t.bpm;s.key=t.key;s.mode=t.mode;s.swing=t.swing;
+  const ct=newTrack('和弦','inst',t.chord,'chord'),bt=newTrack('貝斯','inst',t.bass[0],'bass'),mt=newTrack('旋律','inst',t.mel),dt=newTrack('鼓組','drum');
+  const pt=t.pad?newTrack('鋪底','inst',t.pad,'pad'):null;
+  ct.vol=.6;bt.vol=.75;mt.vol=.8;dt.vol=.8;dt.kit=t.kit;
+  ct.fx=normFx({...FXP['鋪底'],comp:.2,duck:t.duck});bt.fx=normFx(FXP['貝斯']);dt.fx=normFx(FXP['鼓']);mt.fx=normFx({lo:0,mid:1,hi:1,comp:.3,rev:.22,dly:.14});
+  if(pt){pt.vol=.45;pt.fx=normFx({...FXP['鋪底'],rev:.45,duck:t.duck});}
+  s.tracks=[ct,...(pt?[pt]:[]),bt,mt,dt];s.target=mt.id;s.scenes=[];
+  t.sc.forEach(c=>{
+    const sc={id:uid(),name:c.n,bars:c.bars};s.scenes.push(sc);
+    applyProg(s,sc,c.degs,{type:t.ctype,arp:!!c.arp,bass:false});
+    if(!c.bassOff)bt.clips[sc.id]={bars:sc.bars,notes:bassNotes(s,c.degs,sc,t.bass[1])};
+    if(pt&&!c.padOff){const span=sc.bars*4/c.degs.length;pt.clips[sc.id]={bars:sc.bars,notes:c.degs.flatMap((dg,i)=>chordNotes(s,dg,'3').map(n=>({n,t:i*span,d:span-.05,v:.5})))};}
+    const dc=emptyDrum();setDrumPat(dc,c.drum);dt.clips[sc.id]=dc;
+  });
+  s.song=t.song.map(i=>s.scenes[i].id);s.cur=0;s.playMode='loop';s.sample=false;
+  return normalize(JSON.parse(JSON.stringify(s)));
+}
+function startTpl(id){
+  const t=TPL.find(x=>x.id===id);if(!t)return;const n=buildTpl(t);if(!n)return;
+  if(playing)stop();pushUndo();S=n;S.pid='';afterLoad();showTab('play');
+  toast('已鋪好「'+t.name+'」：按播放聽聽看，再用「旋律」軌彈你的旋律（按復原可回到上一個）');
+}
+const tplHtml=()=>TPL.map(t=>`<button class="stb" data-tpl="${t.id}"><b>${esc(t.name)}</b><small>${esc(t.desc)}・${t.bpm} BPM</small></button>`).join('');
+$('#starter').innerHTML=tplHtml();$('#obl').innerHTML=tplHtml();
+$('#starter').onclick=e=>{const b=e.target.closest('[data-tpl]');if(b)startTpl(b.dataset.tpl);};
+const obClose=()=>{store.set('ps.seen',1);$('#ob').hidden=true;};
+$('#obl').onclick=e=>{const b=e.target.closest('[data-tpl]');if(!b)return;obClose();startTpl(b.dataset.tpl);};
+$('#obSkip').onclick=obClose;
+if(FIRST)$('#ob').hidden=false;
+else if(!store.get('ps.seen'))store.set('ps.seen',1);
 }
 </script>
 <style id="skin">
@@ -1480,6 +1542,17 @@ input[type=range]{accent-color:var(--sel)}
 .dl{background:#0a0d14}
 #toast{background:#0b0e15;color:var(--ink);border:1px solid #2a4a5a;border-radius:3px;box-shadow:0 0 24px -6px rgba(94,225,255,.5)}
 ::selection{background:rgba(94,225,255,.3)}
+#ob{position:fixed;inset:0;z-index:100;background:rgba(3,4,8,.99);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#ob[hidden]{display:none}
+.obp{max-width:420px;width:100%;margin:auto}
+.obp h1{font:700 26px/1.15 "Avenir Next Condensed","Avenir Next","PingFang TC",sans-serif;letter-spacing:.14em;margin:0 0 8px;background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.obp p{color:var(--mute);font-size:15px;line-height:1.5;margin:0 0 14px}
+.obs{margin:14px 0;padding-left:20px;color:var(--mute);font-size:14px;line-height:1.7}
+.stg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stb{min-height:76px;text-align:left;padding:10px 12px;border-radius:4px;border:1px solid #1b2130;background:linear-gradient(180deg,#0e1220,#090b12);color:var(--ink);cursor:pointer;font:inherit}
+.stb b{display:block;font-size:16px;font-weight:600;margin-bottom:3px}
+.stb small{color:var(--mute);font-size:12px;line-height:1.4}
+.stb:active{border-color:var(--sel);box-shadow:0 0 16px -5px rgba(94,225,255,.7)}
 </style>
 </body>
 </html>
