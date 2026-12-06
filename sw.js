@@ -1,5 +1,5 @@
 // 每次發布新版時更新 VERSION，手機才會抓到新檔案
-const VERSION='v5';
+const VERSION='v6';
 const CACHE='pocket-composer-'+VERSION;
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','apple-touch-icon.png?v=2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
