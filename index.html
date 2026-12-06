@@ -253,11 +253,14 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
   <div class="row">
     <select id="rep" aria-label="沒有歌曲排列時，循環重複次數"><option value="1">循環 ×1</option><option value="2">循環 ×2</option><option value="4">循環 ×4</option><option value="8">循環 ×8</option></select>
     <button class="b" id="expMidi">匯出 MIDI</button>
-    <button class="b" id="expWav">匯出混音（WAV，可直接播放）</button>
     <button class="b" id="expAll">匯出 MIDI＋音檔</button>
     <button class="b" id="expJson">匯出專案檔</button>
     <label class="b" style="display:inline-flex;align-items:center">匯入檔案<input type="file" id="imp" accept=".mid,.midi,.json,audio/*,.m4a,.mp3,.wav,audio/midi,application/json" hidden></label>
   </div>
+  <div class="box" id="mixBox"><h2 style="margin-top:0">匯出混音（手機可直接播放）</h2>
+    <div class="row"><div class="seg" id="mixFmt"><button data-f="wav" aria-pressed="true">WAV</button><button data-f="m4a" aria-pressed="false" id="fM4a" hidden>M4A（檔案小）</button></div><button class="b" id="mixPrep">準備混音檔</button></div>
+    <div class="row" id="mixOut" hidden style="margin-top:8px"><span class="sm" id="mixInfo"></span><button class="b" id="shMix">分享（LINE 等）</button><button class="b" id="svMix">存到檔案</button></div>
+    <p class="hint">先按「準備」，做好後再按「分享」，才能叫出手機的分享選單。M4A 要照歌曲長度即時錄製，所以要等整首歌的時間。改了作品要重新準備。</p></div>
   <p class="hint" id="expMsg">有「歌曲排列」時照排列輸出整首歌，沒有就把目前場景重複上面設定的次數。「匯出混音」直接給一個 .wav，手機可直接播放；MIDI 與多檔匯出會包成 .zip。.mid 每一軌和鼓組分開，可以拖進 Ableton；「MIDI＋音檔」另外附整首混音 .wav 和每條人聲／音訊軌的 .wav，全部從 0 秒開始，拖進 Ableton 就會對齊。鼓的「機率」在 MIDI 裡會全部打出來。專案檔不含音檔本身。匯入可選 .mid、本頁的 .json，或音檔（會新增一條音訊軌）。</p>
   <h2>音檔庫</h2>
   <div class="plist" id="alist"></div>
@@ -1182,7 +1185,7 @@ function zip(files){
 }
 const safeName=s=>String(s||'作品').replace(/[\\/:*?"<>|#&'()%]/g,' ').replace(/\s+/g,' ').trim().slice(0,40)||'作品';
 async function offer(filename,data){
-  const ty=/\.json$/.test(filename)?'application/json':/\.zip$/.test(filename)?'application/zip':'application/octet-stream';
+  const ty=/\.json$/.test(filename)?'application/json':/\.zip$/.test(filename)?'application/zip':/\.wav$/.test(filename)?'audio/wav':/\.m4a$/.test(filename)?'audio/mp4':'application/octet-stream';
   const blob=new Blob([data],{type:ty});
   try{const f=new File([blob],filename,{type:ty});
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('已匯出 '+filename);return;}}
@@ -1200,12 +1203,34 @@ async function exportZip(withAudio){
     catch(e){busy=false;toast('混音失敗，這個瀏覽器可能不支援離線運算');return;}busy=false;}
   offer(nm+(withAudio?' MIDI與音檔':' MIDI')+'.zip',zip(files));
 }
-async function exportWav(){
-  if(busy)return;busy=true;const seq=exportSeq(),nm=safeName(S.name);toast('正在算出混音，可能要十幾秒…');
-  try{await loadAllAudio();const data=wav(await renderMix(seq,null));busy=false;await offer(nm+' 混音.wav',data);}
-  catch(e){busy=false;toast('混音失敗，這個瀏覽器可能不支援離線運算');}
+let PEND=null,MIXF='wav';
+const M4MIME=(()=>{try{return ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/aac'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';}catch(e){return '';}})();
+if(M4MIME)$('#fM4a').hidden=false;
+$('#mixFmt').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;MIXF=b.dataset.f;$('#mixFmt').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));PEND=null;$('#mixOut').hidden=true;};
+async function encodeM4A(buf){
+  const c=new (window.AudioContext||window.webkitAudioContext)({sampleRate:buf.sampleRate}),dest=c.createMediaStreamDestination(),src=c.createBufferSource();
+  src.buffer=buf;src.connect(dest);
+  const rec=new MediaRecorder(dest.stream,{mimeType:M4MIME,audioBitsPerSecond:192000}),ch=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});await c.resume();rec.start();src.start();
+  const t0=performance.now(),tm=setInterval(()=>{$('#mixPrep').textContent='錄製中 '+Math.round((performance.now()-t0)/1000)+' / '+Math.round(buf.duration)+' 秒';},500);
+  src.onended=()=>setTimeout(()=>rec.stop(),400);await done;clearInterval(tm);try{c.close();}catch(e){}
+  return new Uint8Array(await new Blob(ch).arrayBuffer());
 }
-$('#expWav').onclick=exportWav;$('#expMidi').onclick=()=>exportZip(false);$('#expAll').onclick=()=>exportZip(true);
+async function prepMix(){
+  if(busy)return;busy=true;PEND=null;$('#mixOut').hidden=true;$('#mixPrep').disabled=true;$('#mixPrep').textContent='正在算出混音…';
+  try{await loadAllAudio();const buf=await renderMix(exportSeq(),null),nm=safeName(S.name);
+    if(MIXF==='m4a')PEND={name:nm+' 混音.m4a',data:await encodeM4A(buf),type:'audio/mp4'};
+    else PEND={name:nm+' 混音.wav',data:wav(buf),type:'audio/wav'};
+    $('#mixInfo').textContent=PEND.name+'・'+(PEND.data.length/1048576).toFixed(1)+' MB';$('#mixOut').hidden=false;toast('混音檔準備好了');}
+  catch(e){toast('準備失敗：這個瀏覽器可能不支援離線運算或錄製');}
+  busy=false;$('#mixPrep').disabled=false;$('#mixPrep').textContent='準備混音檔';
+}
+$('#mixPrep').onclick=prepMix;
+$('#shMix').onclick=async()=>{if(!PEND)return;const f=new File([PEND.data],PEND.name,{type:PEND.type});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:PEND.name});return;}toast('這個瀏覽器不能分享這種檔案，請改按「存到檔案」');}
+  catch(e){if(e&&e.name==='AbortError')return;toast('分享失敗，請改按「存到檔案」');}};
+$('#svMix').onclick=()=>{if(PEND)offer(PEND.name,PEND.data);};
+$('#expMidi').onclick=()=>exportZip(false);$('#expAll').onclick=()=>exportZip(true);
 $('#expJson').onclick=()=>offer(safeName(S.name)+'.json',JSON.stringify(S));
 
 /* ---------- import ---------- */
