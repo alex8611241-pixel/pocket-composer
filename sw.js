@@ -1,7 +1,7 @@
 // 每次發布新版時更新 VERSION，手機才會抓到新檔案
-const VERSION='v4';
+const VERSION='v5';
 const CACHE='pocket-composer-'+VERSION;
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','apple-touch-icon.png?v=2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('pocket-composer-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // 網路優先，沒網路時用快取

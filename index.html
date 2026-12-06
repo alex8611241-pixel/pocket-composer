@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="作曲機">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <style>
 /* VOICE: a focused instrument, calm and tactile, nothing decorative
    IDEA: a pocket groovebox: transport strip on top, pads, keys, piano roll and session grid below
@@ -249,6 +249,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
   <div class="row"><input type="text" id="name" maxlength="60" aria-label="作品名稱" style="flex:1 1 200px"><button class="b" id="save">儲存</button><button class="b" id="newp">新作品</button></div>
   <p class="hint" id="storeMode">正在確認儲存位置…</p>
   <div class="plist" id="plist"></div>
+  <details id="autoBox"><summary>自動備份（每 2 分鐘，保留最近 8 份）</summary><div class="plist" id="alist2"></div><p class="hint">只在作品有變動時才會備份。備份存在這個瀏覽器裡，換手機或清除網站資料就會消失，重要作品請用「匯出專案檔」。</p></details>
   <h2>和電腦交換檔案</h2>
   <div class="row">
     <select id="rep" aria-label="沒有歌曲排列時，循環重複次數"><option value="1">循環 ×1</option><option value="2">循環 ×2</option><option value="4">循環 ×4</option><option value="8">循環 ×8</option></select>
@@ -1291,6 +1292,18 @@ renderAll();showTab(UI.tab);updUR();loadAllAudio();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)store.set('ps.draft',S);});
 }
 
+/* ---------- auto backup ---------- */
+let lastAuto='';
+function autoSnap(){try{const j=JSON.stringify(S);if(j===lastAuto)return;
+  const hasNotes=S.tracks.some(t=>Object.values(t.clips||{}).some(c=>c&&((c.notes&&c.notes.length)||c.aid||(c.steps&&c.steps.some(r=>r.some(v=>v))))));if(!hasNotes)return;
+  const arr=store.get('ps.autos')||[];arr.unshift({t:Date.now(),name:S.name,song:j});arr.length=Math.min(arr.length,8);
+  if(store.set('ps.autos',arr))lastAuto=j;renderAutos();}catch(e){}}
+function renderAutos(){const el=$('#alist2');if(!el)return;const arr=store.get('ps.autos')||[];
+  el.innerHTML=arr.length?arr.map((x,i)=>{const d=new Date(x.t);return `<div class="pi" data-i="${i}"><span>${esc(x.name||'未命名')}</span><small>${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</small><button class="b" data-a="open">開啟</button></div>`;}).join(''):'<p class="hint">還沒有自動備份。</p>';}
+$('#alist2').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const x=(store.get('ps.autos')||[])[+b.closest('.pi').dataset.i];if(!x)return;
+  let n=null;try{n=normalize(JSON.parse(x.song));}catch(err){}if(!n){toast('這份備份讀不出來');return;}
+  if(playing)stop();pushUndo();S=n;S.pid='';afterLoad();toast('已開啟備份「'+S.name+'」（按復原可回到上一個）');showTab('play');};
+renderAutos();setInterval(autoSnap,120000);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSnap();});
 /* ---------- iOS audio recovery + PWA ---------- */
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!ac)return;
   setTimeout(()=>{if(!ac||ac.state==='running')return;try{ac.resume();}catch(e){}
