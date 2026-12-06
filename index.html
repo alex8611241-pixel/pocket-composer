@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>口袋作曲機</title>
-<meta name="theme-color" content="#1b2230">
+<meta name="theme-color" content="#05060a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="作曲機">
@@ -17,10 +17,10 @@
    PICTURE: the playable keyboard, the piano roll and the step grid themselves
    COLOUR and TYPE: slate night ground, ivory keys, coral for record/steps, blue for selection; Noto Sans TC
    LAYOUT: sticky transport + loop timeline, five tabs, phone-first single column */
-:root{color-scheme:light dark;--bg:light-dark(#f2f0eb,#14161c);--panel:light-dark(#fff,#1e222b);--line:light-dark(#d9d5cb,#30363f);--ink:light-dark(#1a1b1f,#eceef2);--mute:light-dark(#66655f,#9ba2ae);--acc:#f0503f;--sel:light-dark(#2563d9,#5f9bff);--cell:light-dark(#e4e1d9,#2a2f39);--cell2:light-dark(#d4d0c5,#353b47)}
+:root{color-scheme:dark;--bg:#05060a;--panel:#0b0e15;--line:#1b2130;--ink:#e6ebf5;--mute:#7a8599;--acc:#ff2d6f;--sel:#5ee1ff;--cell:#080b11;--cell2:#111623;--vio:#8b5cff;--chrome:linear-gradient(180deg,#f7f9fc 0%,#c4cddb 45%,#46506a 50%,#9aa6b9 55%,#eef2f8 100%)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","PingFang TC","Helvetica Neue",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 .b{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:15px;cursor:pointer;white-space:nowrap}
 .b[aria-pressed=true]{background:var(--sel);color:#fff;border-color:transparent}
@@ -727,7 +727,7 @@ function edDraw(){
   c.fillStyle=css('--bg');c.fillRect(0,0,E.W,RUL);c.fillStyle=mute;c.font='11px sans-serif';
   for(let bar=Math.max(0,Math.floor(E.x0/4));bar*4<=b1;bar++){const x=gx(bar*4);if(x>=KW)c.fillText(String(bar+1),x+3,14);}
   c.save();c.beginPath();c.rect(0,RUL,KW,gh);c.clip();c.font='10px sans-serif';
-  for(let r=r0;r<=r1;r++){const p=RW[r],y=gy(r),blk=[1,3,6,8,10].includes(p%12);c.fillStyle=blk?'#2a2b31':'#f6f4ee';c.fillRect(0,y,KW-2,E.rowH-1);if(p%12===0||UI.ed.fold||E.rowH>=24){c.fillStyle=blk?'#ddd':'#555';c.fillText(noteName(p),3,y+E.rowH-5);}}
+  for(let r=r0;r<=r1;r++){const p=RW[r],y=gy(r),blk=[1,3,6,8,10].includes(p%12);c.fillStyle=blk?'#0b0e15':'#aab4c6';c.fillRect(0,y,KW-2,E.rowH-1);if(p%12===0||UI.ed.fold||E.rowH>=24){c.fillStyle=blk?'#7a8599':'#2a3144';c.fillText(noteName(p),3,y+E.rowH-5);}}
   c.restore();
   const vy=E.H-VEL;c.fillStyle=css('--panel');c.fillRect(0,vy,E.W,VEL);c.fillStyle=cl;c.fillRect(0,vy,E.W,1);c.fillStyle=mute;c.font='11px sans-serif';c.fillText('力度',6,vy+16);
   if(clip){c.save();c.beginPath();c.rect(KW,vy,E.W-KW,VEL);c.clip();clip.notes.forEach(n=>{const x=gx(n.t),h=(VEL-12)*n.v;c.fillStyle=E.sel.has(n)?acc:sel;c.fillRect(x,E.H-4-h,3,h);c.beginPath();c.arc(x+1.5,E.H-4-h,3.5,0,7);c.fill();});c.restore();}
@@ -1272,5 +1272,55 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('有新版本，關掉再重開 App 就會更新（先儲存作品）');had=true;});
 }
 </script>
+<style id="skin">
+/* 黑暗冷冽 synthwave：虛空黑底、鉻銀、冰青、洋紅；詳見 DESIGN.md */
+body{background:radial-gradient(130% 55% at 50% -8%,#111a3a 0%,#080a14 45%,#05060a 70%) fixed #05060a}
+h2{font-size:15px;font-weight:600;display:flex;align-items:center;gap:12px;margin:22px 0 10px}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.top{background:rgba(5,6,10,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:0}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--vio) 20%,var(--sel) 55%,var(--acc) 85%,transparent);opacity:.75}
+.brand b{font:700 20px/1.1 "Avenir Next Condensed","Avenir Next","PingFang TC",sans-serif;letter-spacing:.16em;background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 12px rgba(94,225,255,.28))}
+.brand span{font-size:13px;color:var(--mute)}
+.b,select,input[type=number],input[type=text]{border-radius:3px;border-color:#232b3d}
+.b{background:linear-gradient(180deg,#131827,#0a0d14);letter-spacing:.02em;transition:border-color .12s,box-shadow .12s,color .12s}
+.b:active{border-color:var(--sel);box-shadow:0 0 16px -3px rgba(94,225,255,.55)}
+.b[aria-pressed=true]{background:rgba(94,225,255,.09);color:var(--sel);border-color:var(--sel);box-shadow:0 0 16px -5px rgba(94,225,255,.7),inset 0 0 0 1px rgba(94,225,255,.14)}
+select,input[type=number],input[type=text]{background:#080b11}
+input[type=range]{accent-color:var(--sel)}
+#play{background:var(--chrome);color:#05060a;border:0;border-radius:50%;width:50px;min-height:50px;box-shadow:0 0 0 1px #0d111b,0 0 22px -4px rgba(94,225,255,.55),inset 0 1px 0 #fff}
+#play:active{box-shadow:0 0 0 1px #0d111b,0 0 28px 0 rgba(94,225,255,.8)}
+#rec svg{fill:var(--acc)}
+#rec.on{background:var(--acc);border-color:transparent;box-shadow:0 0 22px -2px rgba(255,45,111,.8)}#rec.on svg{fill:#fff}
+.bpm input{font:700 21px/1 "DIN Alternate","Bahnschrift","Avenir Next Condensed",sans-serif;color:var(--sel);background:#05060a;letter-spacing:.04em;text-shadow:0 0 12px rgba(94,225,255,.45)}
+.tl{border-radius:2px;background:#080b11;box-shadow:inset 0 0 0 1px #151b29}
+.tl div.bar{border-right-color:#05060a;font-family:"DIN Alternate","Bahnschrift",sans-serif;color:#566074}
+.tl .ph{background:var(--acc);box-shadow:0 0 12px 2px rgba(255,45,111,.75)}
+.tabs{gap:0;padding-bottom:0;border-bottom:1px solid var(--line)}
+.tabs button{border-radius:0;background:transparent;border-bottom:2px solid transparent;margin-bottom:-1px;letter-spacing:.06em;transition:color .12s}
+.tabs button[aria-selected=true]{background:transparent;box-shadow:none;color:var(--ink);border-bottom-color:var(--sel);text-shadow:0 0 14px rgba(94,225,255,.5)}
+.cb,.dl,.chip,.pi,details,.box,.trk,.seg{border-radius:4px;border-color:#1b2130}
+.cb{background:linear-gradient(180deg,#0e1220,#090b12)}
+.cb b{font-weight:600;letter-spacing:.02em}
+.cb.act,.seg button[aria-pressed=true],.scn button.cur{background:rgba(94,225,255,.1);color:var(--sel);border-color:var(--sel);box-shadow:0 0 16px -5px rgba(94,225,255,.7)}.cb.act small{color:var(--sel)}
+.seg button{background:#0a0d14;border-radius:0}
+#cinfo b{color:var(--sel)}
+.chip.on{border-color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc),0 0 14px -6px var(--acc)}
+.trk.tg{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),0 0 22px -8px var(--sel)}
+.pr,.wave,.roll{border-radius:3px;background:#070a10;box-shadow:inset 0 0 0 1px #131a28}
+.kb{filter:drop-shadow(0 10px 22px rgba(0,0,0,.65))}
+.wk{background:linear-gradient(180deg,#eef2f8 0%,#b3bdcf 100%);border:1px solid #05060a;border-radius:0 0 3px 3px;color:#3a4357;box-shadow:inset 0 -7px 0 #7f8ba1,inset 0 1px 0 #fff}
+.bk{background:linear-gradient(180deg,#0c0f17,#000);border-radius:0 0 3px 3px;box-shadow:inset 0 -5px 0 #1a2030,0 4px 10px rgba(0,0,0,.7),inset 0 0 0 1px #1a1f2c}
+.wk.out{background:linear-gradient(180deg,#3b4254,#282e3c);color:#6a7488;box-shadow:inset 0 -5px 0 #1b2030}
+.bk.out{background:#141824;box-shadow:inset 0 0 0 1px #1a1f2c}
+.wk.root span{color:#c3135a;font-weight:700}
+.wk.on{background:linear-gradient(180deg,#c4f4ff,#5ee1ff);box-shadow:inset 0 -2px 0 #2bb5dd,0 0 20px rgba(94,225,255,.6)}
+.bk.on{background:linear-gradient(180deg,#63e3ff,#27a3cb);box-shadow:0 0 18px rgba(94,225,255,.65)}
+.st{border-radius:2px;box-shadow:inset 0 0 0 1px #131a28;color:#05060a}
+.st.q{background:#0f1522}
+.st.now{box-shadow:inset 0 0 0 2px var(--sel),0 0 12px -2px var(--sel)}
+.dl{background:#0a0d14}
+#toast{background:#0b0e15;color:var(--ink);border:1px solid #2a4a5a;border-radius:3px;box-shadow:0 0 24px -6px rgba(94,225,255,.5)}
+::selection{background:rgba(94,225,255,.3)}
+</style>
 </body>
 </html>
