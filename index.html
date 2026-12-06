@@ -157,12 +157,19 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
   <div id="audP" class="box" hidden>
     <b>人聲／音訊片段</b>
     <div class="row" style="margin-top:6px"><select id="audSrc" aria-label="這個場景用的音檔"></select><button class="b" data-imp="clip">匯入音檔</button><button class="b" data-mic="clip">錄人聲</button></div>
+    <div class="row" id="takesL" hidden><span class="sm">錄音版本</span><span class="chips" id="takes"></span></div>
     <canvas class="wave" id="audWave"></canvas>
     <div class="row"><span class="sm">開始拍點</span><button class="b" id="atDn">−</button><span id="atLbl" style="min-width:5em;text-align:center"></span><button class="b" id="atUp">＋</button>
       <span class="sm">對齊微調</span><button class="b" id="nudL">早 10ms</button><button class="b" id="nudR">晚 10ms</button></div>
     <div class="fl"><span>裁掉開頭</span><input type="range" id="audOff" min="0" max="1" step="0.01"><output id="audOffo"></output></div>
     <div class="fl"><span>播放長度</span><input type="range" id="audLen" min="0" max="1" step="0.01"><output id="audLeno"></output></div>
     <div class="fl"><span>片段音量</span><input type="range" id="audGain" min="0" max="2" step="0.05"><output id="audGaino"></output></div>
+    <details id="pcBox"><summary>音準修正</summary>
+      <div class="row"><span class="sm">對齊到</span><select id="pcScale" aria-label="對齊音階"><option value="key">專案的音階</option><option value="chrom">最近的半音</option></select></div>
+      <div class="fl"><span>修正力度</span><input type="range" id="pcAmt" min="0" max="1" step="0.05"><output id="pcAmto"></output></div>
+      <div class="row"><button class="b" id="pcGo">修音，存成新版本</button></div>
+      <p class="hint">離線處理，一分鐘的人聲約需數秒。每個音依平均音高移到目標音，保留原本的顫音；結果存成新的錄音版本，原版不會被改掉。不是即時效果，也不是 Auto-Tune。</p>
+    </details>
     <div class="row"><button class="b" id="audRm">移除這個場景的片段</button></div>
     <p class="hint" id="audHint">錄人聲：戴耳機，按「錄人聲」會先試著開麥克風，再從場景開頭（含預備拍）播放，按 ■ 停止。若麥克風無法使用，請用手機的「語音備忘錄」邊聽邊唱，再按「匯入音檔」，用「裁掉開頭」和「開始拍點」對齊。</p>
   </div>
@@ -301,7 +308,7 @@ const BARS=[1,2,4,8,16],MAXT=8,MAXS=12;
 const uid=()=>Math.random().toString(36).slice(2,9);
 const sid=x=>typeof x==='string'&&/^[\w-]{1,24}$/.test(x)?x:uid();
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-const UI=Object.assign({tab:'play',oct:3,names:true,scale:false,lock:false,ctype:'3',arp:false,light:true,bass:true,rep:4,dmode:'on',ed:{mode:'sel',grid:.25,fold:false,ghost:true,prev:true}},store.get('ps.ui')||{});
+const UI=Object.assign({tab:'play',oct:3,names:true,scale:false,lock:false,ctype:'3',arp:false,light:true,bass:true,rep:4,dmode:'on',ed:{mode:'sel',grid:.25,fold:false,ghost:true,prev:true},pc:{scale:'key',amt:.8}},store.get('ps.ui')||{});
 const saveUI=()=>store.set('ps.ui',UI);
 
 /* ---------- music theory ---------- */
@@ -393,12 +400,14 @@ function normalize(o){
     ids.forEach(id=>{const c=cl[id];if(!c||typeof c!=='object')return;
       if(kind==='inst')tr.clips[id]={bars:BARS.includes(+c.bars)?+c.bars:4,notes:normNotes(c.notes)};
       else if(kind==='drum')tr.clips[id]={steps:grid6(c.steps,0),prob:grid6(c.prob,1)};
-      else if(aids.includes(c.aid))tr.clips[id]={aid:c.aid,at:num(c.at,0,64,0),off:num(c.off,0,600,0),len:num(c.len,0,600,0),gain:num(c.gain,0,2,1)};});
+      else if(aids.includes(c.aid)){tr.clips[id]={aid:c.aid,at:num(c.at,0,64,0),off:num(c.off,0,600,0),len:num(c.len,0,600,0),gain:num(c.gain,0,2,1)};
+        const tk=(Array.isArray(c.takes)?c.takes:[]).filter(k=>k&&aids.includes(k.aid)).slice(0,12).map(k=>({aid:k.aid,off:num(k.off,0,600,0),gain:num(k.gain,0,2,1),fix:!!k.fix}));if(tk.length)tr.clips[id].takes=tk;}});
     return tr;});
   if(!s.tracks.length)s.tracks.push(newTrack('鋼琴','inst'));
   s.target=s.tracks.some(t=>t.id===o.target)?o.target:s.tracks[0].id;
   return s;
 }
+let pcBusy=false;
 const FIRST=!store.get('ps.seen')&&!store.get('ps.draft')&&!(store.get('ps.projects')||[]).length;
 let S=normalize(store.get('ps.draft'))||fresh(true);
 const tgt=()=>S.tracks.find(t=>t.id===S.target)||S.tracks[0];
@@ -1008,10 +1017,18 @@ async function importAudio(f,mode,newTrack_){
   if(newTrack_){if(S.tracks.length>=MAXT){toast('已達 8 軌上限，音檔已放進音檔庫');changed();return;}const t=newTrack(f.name.replace(/\.[^.]+$/,'').slice(0,20)||'音訊','audio');insertTrack(S,t);S.target=t.id;}
   assignAudio(aid,mode,0);toast('已匯入「'+f.name+'」');
 }
-function assignAudio(aid,mode,off){
+function assignAudio(aid,mode,off,x){
   const t=tgt(),sc=curScene();
   if(mode==='smp'&&t.kind==='inst'){t.inst='sampler';t.smp={aid,root:60,s:0,e:0};}
-  else if(t.kind==='audio')t.clips[sc.id]={aid,at:0,off:Math.max(0,off||0),len:0,gain:1};
+  else if(t.kind==='audio'){
+    const old=t.clips[sc.id],ex=x||{};
+    let takes=old?(old.takes&&old.takes.length?old.takes.map(k=>({...k})):[{aid:old.aid,off:old.off,gain:old.gain,fix:false}]):[];
+    if(old){const cu=takes.find(k=>k.aid===old.aid);if(cu){cu.off=old.off;cu.gain=old.gain;}}
+    const off0=Math.max(0,off||0),gain=ex.gain!=null?ex.gain:1;
+    if(!takes.some(k=>k.aid===aid))takes.push({aid,off:off0,gain,fix:!!ex.fix});
+    takes=takes.slice(-12);
+    t.clips[sc.id]={aid,at:ex.at!=null?ex.at:0,off:off0,len:ex.len||0,gain,takes};
+  }
   S.sample=false;changed();renderAll();
 }
 
@@ -1066,6 +1083,8 @@ function renderAud(){
   $('#audLen').max=D;const ln=c&&c.len>0?c.len:D;$('#audLen').value=ln;$('#audLeno').textContent=c&&c.len>0?ln.toFixed(2)+' 秒':'全部';
   $('#audGain').value=c?c.gain:1;$('#audGaino').textContent=Math.round((c?c.gain:1)*100)+'%';
   waveTo('#audWave',buf,c?c.off:0,c?Math.min(D,(c.off||0)+(c.len>0?c.len:D)):D,D);
+  renderTakes();
+  $('#pcScale').value=UI.pc.scale;$('#pcAmt').value=UI.pc.amt;$('#pcAmto').textContent=Math.round(UI.pc.amt*100)+'%';$('#pcGo').disabled=!c||pcBusy;
 }
 function audEdit(fn){const c=audClip();if(!c)return;fn(c);changed();renderAud();}
 $('#audSrc').onchange=e=>{if(!e.target.value)return;pushUndo();assignAudio(e.target.value,'clip',0);};
@@ -1217,7 +1236,7 @@ let aDel=null;
 $('#alist').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const aid=b.closest('.pi').dataset.aid,a=S.audio.find(x=>x.aid===aid);if(!a)return;
   const used=S.tracks.some(t=>(t.smp&&t.smp.aid===aid)||Object.values(t.clips).some(c=>c&&c.aid===aid));
   if(aDel!==aid){aDel=aid;b.textContent=used?'有軌道在用，再按一次':'再按一次移除';setTimeout(()=>{if(aDel===aid){aDel=null;b.textContent='移除';}},3000);return;}
-  aDel=null;pushUndo();S.audio=S.audio.filter(x=>x.aid!==aid);S.tracks.forEach(t=>{if(t.smp&&t.smp.aid===aid)t.smp=null;Object.keys(t.clips).forEach(k=>{if(t.clips[k]&&t.clips[k].aid===aid)delete t.clips[k];});});
+  aDel=null;pushUndo();S.audio=S.audio.filter(x=>x.aid!==aid);S.tracks.forEach(t=>{if(t.smp&&t.smp.aid===aid)t.smp=null;Object.keys(t.clips).forEach(k=>{if(t.clips[k]&&t.clips[k].aid===aid)delete t.clips[k];else if(t.clips[k]&&t.clips[k].takes)t.clips[k].takes=t.clips[k].takes.filter(q=>q.aid!==aid);});});
   changed();renderProj();toast('已從這個作品移除（可按復原還原）');};
 function storeMode(){$('#storeMode').textContent=(db?'作品存在你的帳號裡，手機和電腦登入同一個帳號都能打開。':'目前只能存在這個瀏覽器裡。要換裝置使用，請用「匯出專案檔」。')+(assets?' 音檔也會存到雲端。':' 音檔只會存在這台裝置。');}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((r,j)=>setTimeout(()=>j({code:'timeout'}),ms))]);
@@ -1491,6 +1510,109 @@ $('#obl').onclick=e=>{const b=e.target.closest('[data-tpl]');if(!b)return;obClos
 $('#obSkip').onclick=obClose;
 if(FIRST)$('#ob').hidden=false;
 else if(!store.get('ps.seen'))store.set('ps.seen',1);
+
+/* ---------- recording takes + pitch correction ---------- */
+function renderTakes(){
+  const c=audClip(),tk=c&&c.takes;$('#takesL').hidden=!(tk&&tk.length>1);
+  $('#takes').innerHTML=tk&&tk.length>1?tk.map((k,i)=>`<button class="chip${k.aid===c.aid?' on':''}" data-take="${i}">版本 ${i+1}${k.fix?'（修音）':''}</button>`).join(''):'';
+}
+$('#takes').onclick=e=>{
+  const b=e.target.closest('[data-take]'),c=audClip();if(!b||!c||!c.takes)return;pushUndo();
+  const cu=c.takes.find(k=>k.aid===c.aid);if(cu){cu.off=c.off;cu.gain=c.gain;}
+  const k=c.takes[+b.dataset.take];if(!k)return;c.aid=k.aid;c.off=k.off;c.gain=k.gain;c.len=0;changed();renderAud();
+};
+const PCW=400,PCH=160;
+async function pcAnalyze(x,sr){
+  const n2=x.length>>1,y=new Float32Array(n2);for(let i=0;i<n2;i++)y[i]=(x[2*i]+x[2*i+1])*.5;
+  const sr2=sr/2,tMin=Math.max(2,Math.floor(sr2/1000)),tMax=Math.floor(sr2/80),nF=Math.max(0,Math.floor((n2-PCW-tMax-1)/PCH));
+  const f0=new Float32Array(nF),cm=new Float32Array(tMax+2);
+  for(let f=0;f<nF;f++){
+    const o=f*PCH;let e=0;for(let j=0;j<PCW;j++)e+=y[o+j]*y[o+j];
+    if(Math.sqrt(e/PCW)>=.008){
+      let run=0;cm[0]=1;
+      for(let t=1;t<=tMax;t++){let q=0;for(let j=0;j<PCW;j++){const df=y[o+j]-y[o+j+t];q+=df*df;}run+=q;cm[t]=run>0?q*t/run:1;}
+      let tau=-1;for(let t=tMin;t<tMax;t++){if(cm[t]<.15){while(t+1<tMax&&cm[t+1]<cm[t])t++;tau=t;break;}}
+      if(tau>0){const a=cm[tau-1],b=cm[tau],c=cm[tau+1],den=a-2*b+c,adj=den?.5*(a-c)/den:0;f0[f]=sr2/(tau+Math.max(-1,Math.min(1,adj)));}
+    }
+    if((f&63)===63)await new Promise(r=>setTimeout(r,0));
+  }
+  return f0;
+}
+const med=a=>{const w=a.slice().sort((p,q)=>p-q);return w[w.length>>1];};
+function pcSegments(f0){
+  const n=f0.length,m=new Float32Array(n).fill(NaN);
+  for(let i=0;i<n;i++)if(f0[i]>0)m[i]=69+12*Math.log2(f0[i]/440);
+  const ms=new Float32Array(n).fill(NaN);
+  for(let i=0;i<n;i++){if(isNaN(m[i]))continue;const w=[];for(let j=i-2;j<=i+2;j++)if(j>=0&&j<n&&!isNaN(m[j]))w.push(m[j]);if(w.length>=3)ms[i]=med(w);}
+  const segs=[];let cur=null,gap=0;
+  const close=()=>{if(cur&&cur.e-cur.s+1>=6)segs.push({s:cur.s,e:cur.e,m:med(cur.v)});cur=null;};
+  const dev=(i,md)=>i<n&&!isNaN(ms[i])&&Math.abs(ms[i]-md)>.6;
+  for(let i=0;i<n;i++){
+    if(isNaN(ms[i])){if(cur){gap++;if(gap>2)close();}continue;}
+    gap=0;
+    if(!cur){cur={s:i,e:i,v:[ms[i]]};continue;}
+    const md=med(cur.v);
+    if(dev(i,md)&&dev(i+1,md)&&dev(i+2,md)){close();cur={s:i,e:i,v:[ms[i]]};}
+    else{cur.e=i;cur.v.push(ms[i]);}
+  }
+  close();return segs;
+}
+function pcTarget(md,o){
+  if(o.scale==='chrom')return Math.round(md);
+  const pcs=SCALE[o.mode].map(v=>(o.key+v)%12);let best=null,bd=9;
+  for(let c=Math.round(md)-3;c<=Math.round(md)+3;c++)if(pcs.includes(((c%12)+12)%12)){const d=Math.abs(c-md);if(d<bd){bd=d;best=c;}}
+  return best===null?Math.round(md):best;
+}
+function resampleCubic(x,r,outLen){
+  const y=new Float32Array(outLen),n=x.length,g=i=>x[i<0?0:i>=n?n-1:i];
+  for(let k=0;k<outLen;k++){const p=k*r,i=Math.floor(p),f=p-i,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2);
+    y[k]=b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));}
+  return y;
+}
+function wsola(y,outLen){
+  const N=1024,Hs=256,DL=320,Nc=384,win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*(i+.5)/N);
+  const out=new Float32Array(outLen+N),nr=new Float32Array(outLen+N),Ha=Hs*(y.length/outLen),nF=Math.ceil(outLen/Hs)+1,L=y.length;
+  let prev=0;
+  for(let m=0;m<nF;m++){
+    const nom=Math.round(m*Ha);let ip=nom;
+    if(m>0){const tg=prev+Hs;
+      if(tg+Nc<L){let bc=-1e30;for(let d=-DL;d<=DL;d+=2){const k=nom+d;if(k<0||k+Nc>=L)continue;let c=0,en=1e-9;for(let j=0;j<Nc;j+=2){const v=y[k+j];c+=v*y[tg+j];en+=v*v;}c/=Math.sqrt(en);if(c>bc){bc=c;ip=k;}}}
+    }
+    const o=m*Hs;for(let i=0;i<N;i++){const v=ip+i<L?y[ip+i]:0;out[o+i]+=v*win[i];nr[o+i]+=win[i];}
+    prev=ip;
+  }
+  const res=new Float32Array(outLen);for(let i=0;i<outLen;i++)res[i]=nr[i]>1e-3?out[i]/nr[i]:0;return res;
+}
+async function pcCorrect(x,sr,o){
+  const f0=await pcAnalyze(x,sr),segs=pcSegments(f0),out=x.slice(),notes=[],F=480,MAXSH=1.5;
+  for(const sg of segs){
+    const target=pcTarget(sg.m,o);let sh=(target-sg.m)*o.amt;sh=Math.max(-MAXSH,Math.min(MAXSH,sh));
+    notes.push({from:sg.m,to:target,cents:Math.round(sh*100)});
+    if(Math.abs(sh)<.03)continue;
+    const a=Math.max(0,sg.s*PCH*2+PCW-PCH),b=Math.min(x.length,sg.e*PCH*2+PCW+PCH),len=b-a;if(len<2048)continue;
+    const r=Math.pow(2,sh/12),z=wsola(resampleCubic(x.subarray(a,b),r,Math.round(len/r)),len);
+    for(let i=0;i<len;i++){const w=Math.min(1,i/F,(len-i)/F);out[a+i]=out[a+i]*(1-w)+z[i]*w;}
+    await new Promise(r2=>setTimeout(r2,0));
+  }
+  return {out,notes};
+}
+$('#pcScale').onchange=e=>{UI.pc.scale=e.target.value;saveUI();};
+$('#pcAmt').oninput=e=>{UI.pc.amt=+e.target.value;$('#pcAmto').textContent=Math.round(UI.pc.amt*100)+'%';saveUI();};
+$('#pcGo').onclick=async()=>{
+  const c=audClip();if(!c||pcBusy)return;const buf=AB.get(c.aid);if(!buf){toast('音檔還沒載入，請稍等再試');return;}
+  pcBusy=true;$('#pcGo').disabled=true;toast('分析音高中，請稍等…');
+  try{
+    const r=await pcCorrect(buf.getChannelData(0).slice(),buf.sampleRate,{key:S.key,mode:S.mode,scale:UI.pc.scale,amt:UI.pc.amt});
+    if(!r.notes.length){toast('沒有偵測到可修正的音高（聲音太小或雜音太多）');return;}
+    const nb=mkBuf(r.out.length,buf.sampleRate);nb.getChannelData(0).set(r.out);
+    const base=((S.audio.find(a=>a.aid===c.aid)||{}).name||'人聲').replace(/ 修音$/,'');
+    pushUndo();const aid=await storeAudio(nb,base+' 修音');
+    const avg=Math.round(r.notes.reduce((q,n)=>q+Math.abs(n.cents),0)/r.notes.length);
+    assignAudio(aid,'clip',c.off,{at:c.at,len:c.len,gain:c.gain,fix:true});
+    toast('修了 '+r.notes.length+' 個音，平均移動 '+avg+' 音分；要回到原版請點「錄音版本」');
+  }catch(e){toast('修音失敗：'+(e&&e.message||e));}
+  finally{pcBusy=false;$('#pcGo').disabled=false;}
+};
 }
 </script>
 <style id="skin">
