@@ -253,11 +253,12 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
   <div class="row">
     <select id="rep" aria-label="沒有歌曲排列時，循環重複次數"><option value="1">循環 ×1</option><option value="2">循環 ×2</option><option value="4">循環 ×4</option><option value="8">循環 ×8</option></select>
     <button class="b" id="expMidi">匯出 MIDI</button>
+    <button class="b" id="expWav">匯出混音（WAV，可直接播放）</button>
     <button class="b" id="expAll">匯出 MIDI＋音檔</button>
     <button class="b" id="expJson">匯出專案檔</button>
     <label class="b" style="display:inline-flex;align-items:center">匯入檔案<input type="file" id="imp" accept=".mid,.midi,.json,audio/*,.m4a,.mp3,.wav,audio/midi,application/json" hidden></label>
   </div>
-  <p class="hint" id="expMsg">有「歌曲排列」時照排列輸出整首歌，沒有就把目前場景重複上面設定的次數。檔案包成 .zip 下載（這個頁面不能直接存 .mid／.wav）：.mid 每一軌和鼓組分開，可以拖進 Ableton；「MIDI＋音檔」另外附整首混音 .wav 和每條人聲／音訊軌的 .wav，全部從 0 秒開始，拖進 Ableton 就會對齊。鼓的「機率」在 MIDI 裡會全部打出來。專案檔不含音檔本身。匯入可選 .mid、本頁的 .json，或音檔（會新增一條音訊軌）。</p>
+  <p class="hint" id="expMsg">有「歌曲排列」時照排列輸出整首歌，沒有就把目前場景重複上面設定的次數。「匯出混音」直接給一個 .wav，手機可直接播放；MIDI 與多檔匯出會包成 .zip。.mid 每一軌和鼓組分開，可以拖進 Ableton；「MIDI＋音檔」另外附整首混音 .wav 和每條人聲／音訊軌的 .wav，全部從 0 秒開始，拖進 Ableton 就會對齊。鼓的「機率」在 MIDI 裡會全部打出來。專案檔不含音檔本身。匯入可選 .mid、本頁的 .json，或音檔（會新增一條音訊軌）。</p>
   <h2>音檔庫</h2>
   <div class="plist" id="alist"></div>
   <h2>實體 MIDI 鍵盤</h2>
@@ -1199,7 +1200,12 @@ async function exportZip(withAudio){
     catch(e){busy=false;toast('混音失敗，這個瀏覽器可能不支援離線運算');return;}busy=false;}
   offer(nm+(withAudio?' MIDI與音檔':' MIDI')+'.zip',zip(files));
 }
-$('#expMidi').onclick=()=>exportZip(false);$('#expAll').onclick=()=>exportZip(true);
+async function exportWav(){
+  if(busy)return;busy=true;const seq=exportSeq(),nm=safeName(S.name);toast('正在算出混音，可能要十幾秒…');
+  try{await loadAllAudio();const data=wav(await renderMix(seq,null));busy=false;await offer(nm+' 混音.wav',data);}
+  catch(e){busy=false;toast('混音失敗，這個瀏覽器可能不支援離線運算');}
+}
+$('#expWav').onclick=exportWav;$('#expMidi').onclick=()=>exportZip(false);$('#expAll').onclick=()=>exportZip(true);
 $('#expJson').onclick=()=>offer(safeName(S.name)+'.json',JSON.stringify(S));
 
 /* ---------- import ---------- */
