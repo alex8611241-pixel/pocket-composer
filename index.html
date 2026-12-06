@@ -1290,7 +1290,6 @@ $('#midiBtn').onclick=async()=>{const msg=$('#midiMsg');
 /* ---------- boot ---------- */
 renderAll();showTab(UI.tab);updUR();loadAllAudio();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)store.set('ps.draft',S);});
-}
 
 /* ---------- auto backup ---------- */
 let lastAuto='';
@@ -1314,6 +1313,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   }).catch(()=>{});
   let had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('有新版本，關掉再重開 App 就會更新（先儲存作品）');had=true;});
+}
 }
 </script>
 <style id="skin">
